@@ -756,8 +756,109 @@ function DetallesBuzo({ d, vista }) {
   )
 }
 
+
+// ───────── Vista realista: pliegues, textura de tela, costuras y volumen ─────────
+// La trama sigue siendo SVG (colores exactos); esto solo agrega la "foto" encima.
+const COSTURAS = {
+  corta: 'M108 56 L118 92 L116 128',
+  larga: 'M108 56 L118 92 L114 150',
+  buzo: 'M104 58 L112 96 L108 158',
+  musculosa: '',
+}
+const DOBLADILLO = { corta: 'M116 376 Q200 388 284 376', larga: 'M116 376 Q200 388 284 376', musculosa: 'M100 376 Q200 388 300 376', buzo: '' }
+
+export function RealismoDefs({ uid, semilla = 7 }) {
+  return (
+    <defs>
+      {/* La trama se ondula apenas, como la tela puesta */}
+      <filter id={`${uid}-pl`} x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.0045 0.011" numOctaves="1" seed={semilla} result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" />
+        <feGaussianBlur stdDeviation="0.55" />
+      </filter>
+      {/* Pliegues: trazos difuminados de luz y sombra */}
+      <filter id={`${uid}-blur`} x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="7" />
+      </filter>
+      <filter id={`${uid}-blur3`} x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="11" />
+      </filter>
+      <filter id={`${uid}-blur2`} x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="3" />
+      </filter>
+      {/* Tejido tipo malla deportiva */}
+      <pattern id={`${uid}-malla`} width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+        <circle cx="0.8" cy="0.8" r="0.55" fill="#000" />
+        <circle cx="2.4" cy="2.4" r="0.55" fill="#000" />
+      </pattern>
+      <radialGradient id={`${uid}-axila`} cx=".5" cy=".5" r=".5">
+        <stop offset="0" stopColor="#000" stopOpacity=".3" />
+        <stop offset="1" stopColor="#000" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`${uid}-caida`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#000" stopOpacity="0" />
+        <stop offset=".72" stopColor="#000" stopOpacity="0" />
+        <stop offset="1" stopColor="#000" stopOpacity=".18" />
+      </linearGradient>
+    </defs>
+  )
+}
+
+// Pliegues dibujados a mano (lienzo 400 × 402)
+const PLIEGUES_OSCUROS = [
+  ['M128 150 Q162 205 148 278', 16], ['M272 150 Q238 210 252 282', 16],
+  ['M150 318 Q162 356 154 396', 12], ['M238 312 Q248 352 242 396', 12], ['M196 300 Q204 344 198 396', 8],
+  ['M118 200 Q124 260 118 330', 10], ['M282 200 Q276 262 284 330', 10],
+]
+const PLIEGUES_CLAROS = [
+  ['M142 104 Q152 178 138 252', 26], ['M214 128 Q228 228 214 334', 30], ['M262 236 Q272 300 262 380', 20],
+]
+const PLIEGUES_MANGA = [['M62 112 Q84 100 104 112', 10, 'claro'], ['M76 144 Q94 134 112 140', 9, 'oscuro']]
+
+function RealismoCapas({ uid, modelo }) {
+  const costura = COSTURAS[modelo]
+  const dobladillo = DOBLADILLO[modelo]
+  const hilo = { fill: 'none', stroke: 'rgba(0,0,0,.3)', strokeWidth: 1.2, strokeDasharray: '3 2.4', strokeLinecap: 'round' }
+  const traza = (lista, color, op) =>
+    lista.map(([d, w], i) => <path key={i} d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" opacity={op} />)
+  const mangas = modelo === 'corta'
+  return (
+    <>
+      <g filter={`url(#${uid}-blur)`} style={{ mixBlendMode: 'multiply' }}>
+        {traza(PLIEGUES_OSCUROS, '#000', 0.22)}
+        {mangas && [0, 1].map((k) => (
+          <path key={k} d={PLIEGUES_MANGA[1][0]} transform={k ? ESPEJO : undefined} fill="none" stroke="#000" strokeWidth={PLIEGUES_MANGA[1][1]} strokeLinecap="round" opacity=".2" />
+        ))}
+      </g>
+      <g filter={`url(#${uid}-blur3)`} style={{ mixBlendMode: 'screen' }}>
+        {traza(PLIEGUES_CLAROS, '#fff', 0.16)}
+        {mangas && [0, 1].map((k) => (
+          <path key={k} d={PLIEGUES_MANGA[0][0]} transform={k ? ESPEJO : undefined} fill="none" stroke="#fff" strokeWidth={PLIEGUES_MANGA[0][1]} strokeLinecap="round" opacity=".18" />
+        ))}
+      </g>
+      {/* sombra del cuello sobre la tela */}
+      <path d="M168 46 Q200 76 232 46" fill="none" stroke="#000" strokeWidth="7" opacity=".22" filter={`url(#${uid}-blur2)`} />
+      <rect width="400" height="440" fill={`url(#${uid}-malla)`} opacity=".08" />
+      <rect width="400" height="440" fill={`url(#${uid}-caida)`} />
+      {modelo !== 'musculosa' && (
+        <>
+          <ellipse cx="118" cy="140" rx="30" ry="42" fill={`url(#${uid}-axila)`} />
+          <ellipse cx="282" cy="140" rx="30" ry="42" fill={`url(#${uid}-axila)`} />
+        </>
+      )}
+      {costura && (
+        <>
+          <path d={costura} {...hilo} />
+          <path d={costura} {...hilo} transform={ESPEJO} />
+        </>
+      )}
+      {dobladillo && <path d={dobladillo} {...hilo} />}
+    </>
+  )
+}
+
 // ───────── Camiseta ─────────
-export function Camiseta({ d, vista = 'frente', uid, mini = false }) {
+export function Camiseta({ d, vista = 'frente', uid, mini = false, real = !mini }) {
   const { cuerpo, diseno, mangas, cuello, numeros } = d.colores
   const forma = formaCon(d.modelo, d.cuelloTipo, mini ? 'frente' : vista)
   const conMangas = d.modelo !== 'musculosa'
@@ -769,7 +870,9 @@ export function Camiseta({ d, vista = 'frente', uid, mini = false }) {
         <clipPath id={`${uid}-clip`}><path d={forma} /></clipPath>
         <clipPath id={`${uid}-escudo`}><path d="M0 0 H40 V24 Q40 42 20 52 Q0 42 0 24 Z" /></clipPath>
       </defs>
+      {real && <RealismoDefs uid={uid} semilla={vista === 'espalda' ? 11 : 7} />}
       <g clipPath={`url(#${uid}-clip)`}>
+        <g filter={real ? `url(#${uid}-pl)` : undefined}>
         <rect width="400" height="440" fill={cuerpo} />
         <Patron diseno={d.diseno} c={diseno} base={cuerpo} c3={numeros} uid={uid} franja={d.franja} />
         {conMangas && (
@@ -817,7 +920,9 @@ export function Camiseta({ d, vista = 'frente', uid, mini = false }) {
           </>
         )}
         {esBuzo && <rect x="0" y="372" width="400" height="30" fill={cuello} opacity=".9" />}
+        </g>
         <Sombras uid={uid} />
+        {real && <RealismoCapas uid={uid} modelo={d.modelo} />}
       </g>
       {esBuzo && !mini && <DetallesBuzo d={d} vista={vista} />}
       {esBuzo && mini && <path d="M140 62 Q138 8 200 4 Q262 8 260 62 Q236 44 200 84 Q164 44 140 62 Z" fill={mangas} />}
@@ -853,7 +958,7 @@ export function Camiseta({ d, vista = 'frente', uid, mini = false }) {
 }
 
 // ───────── Short (para el conjunto) ─────────
-export function Short({ d, vista, uid }) {
+export function Short({ d, vista, uid, real = false }) {
   const { cuerpo, diseno, cuello, numeros } = d.colores
   if (d.modelo === 'buzo') {
     // Pantalón de abrigo (va con el buzo)
@@ -876,6 +981,7 @@ export function Short({ d, vista, uid }) {
   return (
     <svg viewBox="0 0 300 210" className="dis-short" aria-hidden="true">
       <defs><clipPath id={`${uid}-sclip`}><path d={SHORT} /></clipPath></defs>
+      {real && <RealismoDefs uid={`${uid}-r`} semilla={vista === 'espalda' ? 5 : 3} />}
       <g clipPath={`url(#${uid}-sclip)`}>
         <rect width="300" height="210" fill={cuerpo} />
         <Patron diseno={d.diseno} c={diseno} base={cuerpo} c3={numeros} uid={`${uid}-s`} ancho={300} alto={210} franja={d.franja} corto />
@@ -887,6 +993,25 @@ export function Short({ d, vista, uid }) {
         )}
         {vista === 'frente' && <MarcaL3 x={226} y={168} escala={0.75} color={numeros} />}
         <Sombras uid={`${uid}-s`} ancho={300} alto={210} />
+        {real && (
+          <>
+            <g filter={`url(#${uid}-r-blur)`} style={{ mixBlendMode: 'multiply' }}>
+              <g>
+                <path d="M150 96 Q146 140 136 190" fill="none" stroke="#000" strokeWidth="12" opacity=".2" />
+                <path d="M150 96 Q156 140 166 190" fill="none" stroke="#000" strokeWidth="12" opacity=".2" />
+                <path d="M60 40 Q70 110 62 190" fill="none" stroke="#000" strokeWidth="10" opacity=".14" />
+                <path d="M240 40 Q230 110 238 190" fill="none" stroke="#000" strokeWidth="10" opacity=".14" />
+              </g>
+            </g>
+            <g filter={`url(#${uid}-r-blur3)`} style={{ mixBlendMode: 'screen' }}>
+              <path d="M96 40 Q104 110 96 186" fill="none" stroke="#fff" strokeWidth="24" opacity=".16" />
+              <path d="M206 40 Q214 110 206 186" fill="none" stroke="#fff" strokeWidth="24" opacity=".16" />
+            </g>
+            <rect width="300" height="210" fill={`url(#${uid}-r-malla)`} opacity=".08" />
+            <path d="M14 186 Q72 198 134 188 M166 188 Q228 198 286 186" fill="none" stroke="rgba(0,0,0,.3)" strokeWidth="1.2" strokeDasharray="3 2.4" />
+            <path d="M6 24 H294" fill="none" stroke="rgba(0,0,0,.3)" strokeWidth="1.2" strokeDasharray="3 2.4" />
+          </>
+        )}
       </g>
       <path d={SHORT} fill="none" stroke="rgba(0,0,0,.35)" strokeWidth="2" />
     </svg>
@@ -964,6 +1089,7 @@ export default function Disenador() {
   const [catDiseno, setCatDiseno] = useState('Clubes del mundo')
   const [vista, setVista] = useState('frente')
   const [region, setRegion] = useState(REGIONES[0])
+  const [realista, setRealista] = useState(true)
   const [inclinacion, setInclinacion] = useState({ x: 0, y: 0 })
   useEffect(() => {
     if (document.getElementById('fuentes-numeros')) return
@@ -1147,19 +1273,19 @@ export default function Disenador() {
             >
               <div className="dis-tarjeta" style={{ transform: `rotateX(${inclinacion.x}deg) rotateY(${rotY}deg)` }}>
                 <div className="dis-cara">
-                  <Camiseta d={d} vista="frente" uid="cf" />
+                  <Camiseta d={d} vista="frente" uid="cf" real={realista} />
                   {d.conjunto && (
                     <div className="dis-abajo">
-                      <Short d={d} vista="frente" uid="sf" />
+                      <Short d={d} vista="frente" uid="sf" real={realista} />
                       {d.medias && d.modelo !== 'buzo' && <Medias d={d} uid="mf" />}
                     </div>
                   )}
                 </div>
                 <div className="dis-cara dis-dorso">
-                  <Camiseta d={d} vista="espalda" uid="ce" />
+                  <Camiseta d={d} vista="espalda" uid="ce" real={realista} />
                   {d.conjunto && (
                     <div className="dis-abajo">
-                      <Short d={d} vista="espalda" uid="se" />
+                      <Short d={d} vista="espalda" uid="se" real={realista} />
                       {d.medias && d.modelo !== 'buzo' && <Medias d={d} uid="me" />}
                     </div>
                   )}
@@ -1170,6 +1296,7 @@ export default function Disenador() {
             <div className="dis-acciones">
               <button className="dis-azar" onClick={girar}>↻ Girar</button>
               <button className="dis-azar" onClick={sorprendeme}>🎲 Sorprendeme</button>
+              <button className={'dis-azar' + (realista ? ' on' : '')} onClick={() => setRealista((r) => !r)} aria-pressed={realista}>{realista ? '✨ Vista realista' : '◻ Vista plana'}</button>
             </div>
           </div>
 
