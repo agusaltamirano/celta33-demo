@@ -126,7 +126,7 @@ export function Hero() {
               <div className="ehero-cara ehero-dorso"><Camiseta d={d} vista="espalda" uid={`he${i}`} /></div>
             </div>
             <div className="ehero-abajo">
-              <Short d={d} vista="frente" uid={`hs${i}`} real />
+              <Short d={d} vista="frente" uid={`hs${i}`} />
               <Medias d={d} uid={`hm${i}`} className="ehero-medias" />
             </div>
           </button>
